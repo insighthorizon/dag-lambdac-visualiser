@@ -1,0 +1,9 @@
+* DONE When a node is defined twice in a DAG, use the first one - you alrady do that right, but also issue a warning!
+
+
+* DONE reverse the color precedence
+
+
+* DONE Don't pusth all leave (terminal) nodes to the very botom, they can be just one layer under tair parent nodes
+
+* DONE Make sure that leaves (terminal nodes) will not be stacked under each other. Leaves should be horizontally ordered no matter their vertical position - from left to right. This is suppsosed to avoid the state where deeper right leave is stuffed under shallower left leave.

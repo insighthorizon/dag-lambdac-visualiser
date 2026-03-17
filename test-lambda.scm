@@ -1,0 +1,56 @@
+(add-to-load-path (string-append (getcwd) "/dag-visualiser"))
+(add-to-load-path (getcwd))
+(use-modules (lambda-validator))
+
+(define (test name adj expected)
+  (display (format #f "Testing ~a...\n" name))
+  (let ((res (validate-lambda-dag adj)))
+    (if (eq? res expected)
+        (display "PASS\n")
+        (display "FAIL\n"))
+    (newline)))
+
+;; 1. Valid: Identity function \x.x
+(test "Identity Function"
+      '((1 "λ" ((2) (2)))
+        (2 "O" (())))
+      #t)
+
+;; 2. Valid: Application (\x.x) (\y.y)
+(test "Application"
+      '((1 "@" ((2 4)))
+        (2 "λ" ((3) (3)))
+        (3 "O" (()))
+        (4 "λ" ((5) (5)))
+        (5 "O" (())))
+      #t)
+
+;; 3. Invalid: Wrong label
+(test "Invalid Label"
+      '((1 "X" (())))
+      #f)
+
+;; 4. Invalid: Variable with successors
+(test "Variable with Successors"
+      '((1 "O" ((2))))
+      #f)
+
+;; 5. Invalid: Application with wrong successors count
+(test "Application wrong successors"
+      '((1 "@" ((2)))
+        (2 "O" (())))
+      #f)
+
+;; 6. Invalid: Over-bound variable
+(test "Over-bound variable"
+      '((1 "λ" ((3) (3)))
+        (2 "λ" ((3) (3)))
+        (3 "O" (())))
+      #f)
+
+;; 8. Invalid: Out-of-scope binding
+(test "Out-of-scope binding"
+      '((1 "λ" ((2) (3))) ;; 1 binds 3, but body is 2
+        (2 "O" (()))
+        (3 "O" (())))
+      #f)

@@ -1,0 +1,7 @@
+;;; note: source file /home/marek/git/org/projects/graphic-lambda-calculus/guile-cli-version/visualizer.scm
+;;;       newer than compiled /home/marek/.cache/guile/ccache/3.0-LE-8-4.6/home/marek/git/org/projects/graphic-lambda-calculus/guile-cli-version/visualizer.scm.go
+;;; note: auto-compilation is enabled, set GUILE_AUTO_COMPILE=0
+;;;       or pass the --no-auto-compile argument to disable.
+;;; compiling /home/marek/git/org/projects/graphic-lambda-calculus/guile-cli-version/visualizer.scm
+;;; compiled /home/marek/.cache/guile/ccache/3.0-LE-8-4.6/home/marek/git/org/projects/graphic-lambda-calculus/guile-cli-version/visualizer.scm.go
+Warning: DAG too deep for canvas height (78 levels > 42 lines). Bottom nodes will be cut off. Use -h to increase height.

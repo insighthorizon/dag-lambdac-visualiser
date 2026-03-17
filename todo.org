@@ -1,0 +1,18 @@
+- Evaluator seems to work in principle now
+
+* TODO step-by step evaluation and visualisation
+- We will want to be able to deal even with evaluation which may not terminate - to visualise as many steps as user wants
+- So each subsequent step of evaluation should wait for user input
+- I don't know how to make it work with "less -RS"
+- It would be good to be able to step back and forth and display just one DAG at a time and also to vertically and horizontally scroll when it is big.
+* TODO Improve validator
+- The original rules (README.org) were too relaxed. Make sure that application node points to two completley distinct DAGs. For example, right edge from application node cannot point to subgraph that the left edge points to. This is basically scope problem. The two branches application creates can never merge anywhere.
+- Also every variable node can have at max one edge leading to it (only from application, collor 1).
+- Feel free to tell me if the rules are complete and being enforced by the validator.
+- After fixing this in the code, also update README.org accordingly to make the documentation complete.
+
+* TODO Create sub-evaluator and sub-visualisator based on it
+- Each step of evaluation as it is handled now simply shows result of the beta reduction step. But we want extra visual hint to show the user how the evaluation step happens. That is, we will turn each step of beta reduction into two steps:
+  - In first substep we will highlight which nodes and edges are about to disappear (application and abstraction nodes) by simply recoloring the edges with appropriate color and replacing those nodes about to disappear with braile dots - to make it now look like it is one long jagged edge leading from the argument straight to the variables "O". The color 1 edges which are about to disappear will also have the same highlighting color. The variables "O" being replaced will have the same label "O" but will have the highlighting color. The rest of the DAG will look the same.
+  - Second substep will show the standard result of beta reduction.
+- Sub-evaluator will be able to produce both substeps and sub-visualisator will allow us to step through the whole evaluation like this.
