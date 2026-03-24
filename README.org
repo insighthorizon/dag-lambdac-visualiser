@@ -202,6 +202,39 @@ Options:
 
 If no input is provided, it runs the built-in demo DAG.
 
+* Inspect Evaluation Steps In Raw DAG Form
+
+~eval-inspect.scm~ validates once, then prints each evaluation step as the original adjacency-list representation.
+
+Usage:
+
+#+BEGIN_SRC bash
+GUILE_AUTO_COMPILE=0 guile eval-inspect.scm -f path/to/dag.scm
+
+GUILE_AUTO_COMPILE=0 guile eval-inspect.scm \
+  '((1 "@" ((2 3))) (2 "λ" ((4) (4))) (3 "O" (())) (4 "O" (())))'
+#+END_SRC
+
+Options:
+
+- ~-f, --file=FILE~
+- ~-n, --max-steps=N~
+
+This is useful for inspecting how fresh node ids are introduced during copying, without rendering the DAG graphically.
+
+* Inspect Batch DAGs In Raw Form
+
+~eval-inspect-batch.scm~ loads ~batch-dags.scm~ and prints the raw adjacency-list steps for each named DAG.
+
+Usage:
+
+#+BEGIN_SRC bash
+GUILE_AUTO_COMPILE=0 guile eval-inspect-batch.scm
+GUILE_AUTO_COMPILE=0 guile eval-inspect-batch.scm -n 5
+#+END_SRC
+
+If ~batch-dags.scm~ is missing or empty, it falls back to a small built-in sample set.
+
 * Batch Evaluation Examples
 
 Run all sample DAGs:

@@ -1,7 +1,9 @@
 
-* TODO Propose bugfixes or changes to improve clarity/architectural elegance
+* DONE Propose bugfixes or changes to improve clarity/architectural elegance
+CLOSED: [2026-03-24 Tue 16:00]
 
-* TODO Add an inspector
+* DONE Add an inspector
+CLOSED: [2026-03-24 Tue 16:21]
 - So that I can see the DAGs at each step of evaluation in the original list representation, if I want to look at them. Right now, I see only the hard-coded DAG in the source code. But I would like to see how it evolves. I will inspect how new unique nodes are created during copying of sub-DAG for example.
 - I should be able to use this instead of the visualiser, to print into the terminal.
 

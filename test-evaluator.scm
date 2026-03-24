@@ -69,6 +69,11 @@
 
 (assert-equal "Leftmost-outermost redex" (beta-reduce-once dag-leftmost) expected-leftmost)
 
+;; 5. Evaluation sequence includes step 0 and the final irreducible DAG.
+(assert-equal "Evaluation steps"
+              (evaluation-steps dag-id 25)
+              (list dag-id expected-id))
+
 ;; Tinker section: define your own DAGs below and call beta-reduce-once.
 ;; Example:
 ;; (define my-dag '((1 "@" ((2 3))) (2 "λ" ((4) (4))) (3 "O" (())) (4 "O" (()))))

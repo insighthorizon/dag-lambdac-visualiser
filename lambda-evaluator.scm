@@ -4,7 +4,8 @@
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-13)
   #:use-module (ice-9 hash-table)
-  #:export (beta-reduce-once))
+  #:export (beta-reduce-once
+            evaluation-steps))
 
 (define (build-entry-map adjacency-list)
   (let ((ht (make-hash-table)))
@@ -157,6 +158,18 @@
                                    (let ((entry (hash-ref entry-map id #f)))
                                      (if entry (list id (entry-label entry) (entry-edges entry)) #f)))
                                  final-order)))))))))))))
+
+(define (evaluation-steps adjacency-list max-steps)
+  (let loop ((current adjacency-list)
+             (step 0)
+             (acc '()))
+    (let ((next-acc (cons current acc)))
+      (if (>= step max-steps)
+          (reverse next-acc)
+          (let ((next (beta-reduce-once current)))
+            (if (equal? next current)
+                (reverse next-acc)
+                (loop next (+ step 1) next-acc)))))))
 
 ;; Simple CLI: reads adjacency list from file and prints reduced list.
 (define (main args)
