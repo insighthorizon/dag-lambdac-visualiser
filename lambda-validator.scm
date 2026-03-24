@@ -17,6 +17,10 @@
 (define (variable-errors g n)
   (let* ((succs (dag-successors g n))
          (incoming (dag-incoming-edges g n))
+         (color0-incoming
+          (filter (lambda (edge) (= (cadr edge) 0)) incoming))
+         (color1-incoming
+          (filter (lambda (edge) (= (cadr edge) 1)) incoming))
          (binding-incoming
           (filter (lambda (edge)
                     (and (= (cadr edge) 1)
@@ -31,6 +35,18 @@
     (unless (null? succs)
       (set! errors
             (cons (format #f "Node ~a (Variable 'O') must have no successors." n)
+                  errors)))
+    (when (> (length color0-incoming) 1)
+      (set! errors
+            (cons (format #f "Variable node ~a may have at most one incoming edge of color 0, found ~a."
+                          n
+                          (length color0-incoming))
+                  errors)))
+    (when (> (length color1-incoming) 1)
+      (set! errors
+            (cons (format #f "Variable node ~a may have at most one incoming edge of color 1, found ~a."
+                          n
+                          (length color1-incoming))
                   errors)))
     (when (> (length binding-incoming) 1)
       (set! errors

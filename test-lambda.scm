@@ -78,3 +78,26 @@
         (4 "@" ((3 5)))
         (5 "O" (())))
       #f)
+
+;; 11. Invalid: color 1 edge to variable from non-abstraction
+(test "Non-abstraction color 1 to variable"
+      '((1 "@" (() (2)))
+        (2 "O" (())))
+      #f)
+
+;; 12. Invalid: variable with two incoming color 0 edges
+(test "Two incoming color 0 edges to variable"
+      '((1 "@" ((2 3)))
+        (2 "O" (()))
+        (3 "O" (()))
+        (4 "@" ((5 3)))
+        (5 "O" (())))
+      #f)
+
+;; 13. Invalid: variable with two incoming color 1 edges
+(test "Two incoming color 1 edges to variable"
+      '((1 "λ" ((3) (3)))
+        (2 "λ" ((4) (3)))
+        (3 "O" (()))
+        (4 "O" (())))
+      #f)

@@ -1,6 +1,7 @@
 (add-to-load-path (string-append (getcwd) "/dag-visualiser"))
 (add-to-load-path (getcwd))
 (use-modules (lambda-evaluator))
+(use-modules (lambda-pre-evaluator))
 
 (define (assert-equal name got expected)
   (display (format #f "Testing ~a...\n" name))
@@ -73,6 +74,42 @@
 (assert-equal "Evaluation steps"
               (evaluation-steps dag-id 25)
               (list dag-id expected-id))
+
+;; 6. Pre-evaluation highlights the next redex using an extra edge color.
+(define expected-pre-id
+  '((1 "@" ((2 3) () (2 3)))
+    (2 "λ" ((4) (4) (4)))
+    (3 "O" (()))
+    (4 "O" (()))))
+
+(assert-equal "Pre-evaluation DAG" (pre-evaluate-once dag-id) expected-pre-id)
+
+;; 7. Pre-evaluation should not color body-internal application edges.
+(define dag-self-apply
+  '((1 "@" ((2 3)))
+    (2 "λ" ((4) (6 7)))
+    (3 "λ" ((5) (8 9)))
+    (4 "@" ((6 7)))
+    (5 "@" ((8 9)))
+    (6 "O" ())
+    (7 "O" ())
+    (8 "O" ())
+    (9 "O" ())))
+
+(define expected-pre-self-apply
+  '((1 "@" ((2 3) () (2 3)))
+    (2 "λ" ((4) (6 7) (4 6 7)))
+    (3 "λ" ((5) (8 9)))
+    (4 "@" ((6 7)))
+    (5 "@" ((8 9)))
+    (6 "O" ())
+    (7 "O" ())
+    (8 "O" ())
+    (9 "O" ())))
+
+(assert-equal "Pre-evaluation does not color body edges"
+              (pre-evaluate-once dag-self-apply)
+              expected-pre-self-apply)
 
 ;; Tinker section: define your own DAGs below and call beta-reduce-once.
 ;; Example:

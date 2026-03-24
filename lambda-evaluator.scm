@@ -5,7 +5,8 @@
   #:use-module (srfi srfi-13)
   #:use-module (ice-9 hash-table)
   #:export (beta-reduce-once
-            evaluation-steps))
+            evaluation-steps
+            next-reduction-info))
 
 (define (build-entry-map adjacency-list)
   (let ((ht (make-hash-table)))
@@ -67,15 +68,41 @@
             (let ((r (visit (car rs))))
               (if r r (loop (cdr rs)))))))))
 
+(define (next-reduction-info adjacency-list)
+  (let* ((g (make-dag adjacency-list))
+         (nodes (dag-nodes g)))
+    (if (null? nodes)
+        #f
+        (let* ((entry-map (build-entry-map adjacency-list))
+               (order (map car adjacency-list))
+               (app (find-leftmost-outermost-redex g entry-map order)))
+          (if (not app)
+              #f
+              (let* ((app-args (dag-successors-by-color g app 0)))
+                (if (not (= (length app-args) 2))
+                    #f
+                    (let* ((left (car app-args))
+                           (right (cadr app-args))
+                           (body-list (dag-successors-by-color g left 0))
+                           (body-root (if (null? body-list) #f (car body-list)))
+                           (bound-vars (dag-successors-by-color g left 1)))
+                      (if (not (and body-root (equal? (dag-symbol g left) "λ")))
+                          #f
+                          `((app . ,app)
+                            (abstraction . ,left)
+                            (argument-root . ,right)
+                            (body-root . ,body-root)
+                            (bound-vars . ,bound-vars)))))))))))
+
 (define (beta-reduce-once adjacency-list)
   (let* ((g (make-dag adjacency-list))
          (nodes (dag-nodes g)))
     (if (null? nodes)
         adjacency-list
         (let* ((entry-map (build-entry-map adjacency-list))
-               (order (map car adjacency-list))
-               (app (find-leftmost-outermost-redex g entry-map order)))
-          (if (not app)
+               (info (next-reduction-info adjacency-list))
+               (app (and info (cdr (assoc 'app info)))))
+          (if (not info)
               adjacency-list
               (let* ((new-ids '())
                      (all-numeric? (every number? nodes))
@@ -101,13 +128,12 @@
                        (app-args (dag-successors-by-color g app 0)))
                   (if (not (= (length app-args) 2))
                       adjacency-list
-                      (let* ((left (car app-args))
-                             (right (cadr app-args))
+                      (let* ((left (cdr (assoc 'abstraction info)))
+                             (right (cdr (assoc 'argument-root info)))
                              (left-entry (hash-ref entry-map left #f))
                              (left-edges (if left-entry (entry-edges left-entry) '()))
-                             (body-list (dag-successors-by-color g left 0))
-                             (body-root (if (null? body-list) #f (car body-list)))
-                             (bound-vars (dag-successors-by-color g left 1)))
+                             (body-root (cdr (assoc 'body-root info)))
+                             (bound-vars (cdr (assoc 'bound-vars info))))
                         (if (not body-root)
                             adjacency-list
                             (let* ((right-subgraph (dag-reachable-nodes g right))
@@ -152,7 +178,7 @@
                               (remove-entry! left)
                               (for-each remove-entry! bound-vars)
                               (for-each remove-entry! right-subgraph)
-                              (let ((final-order (append order (reverse new-ids))))
+                              (let ((final-order (append (map car adjacency-list) (reverse new-ids))))
                                 (filter-map
                                  (lambda (id)
                                    (let ((entry (hash-ref entry-map id #f)))

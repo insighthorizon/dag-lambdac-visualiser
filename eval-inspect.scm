@@ -4,6 +4,7 @@
   #:use-module (cli-utils)
   #:use-module (lambda-validator)
   #:use-module (lambda-evaluator)
+  #:use-module (lambda-pre-evaluator)
   #:use-module (ice-9 getopt-long)
   #:use-module (ice-9 pretty-print)
   #:export (main))
@@ -16,6 +17,11 @@
 
 (define (print-step n dag)
   (display (format #f "=== Step ~a ===\n" n))
+  (pretty-print dag)
+  (newline))
+
+(define (print-pre-step n dag)
+  (display (format #f "=== Pre-Step ~a -> ~a ===\n" n (+ n 1)))
   (pretty-print dag)
   (newline))
 
@@ -50,10 +56,13 @@
                            (not (equal? (beta-reduce-once (car remaining))
                                         (car remaining))))
                       (display (format #f "Stopped at max-steps (~a).\n" max-steps))
-                      (when (and (null? (cdr remaining))
-                                 (equal? (beta-reduce-once (car remaining))
-                                         (car remaining)))
-                        (display "No more reductions.\n")))
+                      (let* ((current (car remaining))
+                             (next (beta-reduce-once current))
+                             (pre-dag (pre-evaluate-once current)))
+                        (if (equal? next current)
+                            (display "No more reductions.\n")
+                            (when pre-dag
+                              (print-pre-step step pre-dag)))))
                   (loop (cdr remaining) (+ step 1)))))))))))
 
 (let ((args (command-line)))

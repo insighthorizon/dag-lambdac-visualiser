@@ -111,7 +111,10 @@ The validator currently enforces:
 - abstractions may have any number of color-1 binding edges
 - every color-1 edge of an abstraction must point to a variable node
 - every bound variable must be reachable from that abstraction's body
+- each variable may have at most one incoming edge of color 0
+- each variable may have at most one incoming edge of color 1
 - each variable may be bound by at most one abstraction
+- a variable may not receive a color-1 edge from a non-abstraction node
 
 Example: identity function ~λx.x~
 
@@ -182,7 +185,11 @@ This entry point accepts either ~-f~ or an inline adjacency list.
 
 * Evaluate And Visualise Each Step
 
-~eval-visualize.scm~ validates once, then prints step 0 and each later reduced DAG until evaluation stops.
+~eval-visualize.scm~ validates once, then for each reduction cycle it prints:
+
+- the current DAG as ~Step N~
+- the highlighted pre-evaluation DAG as ~Pre-Step N -> N+1~, if a reduction exists
+- the reduced DAG as ~Step N+1~
 
 Usage:
 
@@ -235,9 +242,32 @@ GUILE_AUTO_COMPILE=0 guile eval-inspect-batch.scm -n 5
 
 If ~batch-dags.scm~ is missing or empty, it falls back to a small built-in sample set.
 
+* Standalone Pre-Evaluation Visualisation
+
+~pre-eval-visualize.scm~ is the standalone version of the pre-step view. It shows the next reducible application before reduction by adding an extra highlight color layer, then waits for Enter and shows the reduced DAG.
+
+Usage:
+
+#+BEGIN_SRC bash
+GUILE_AUTO_COMPILE=0 guile pre-eval-visualize.scm -f path/to/dag.scm
+
+GUILE_AUTO_COMPILE=0 guile pre-eval-visualize.scm \
+  '((1 "@" ((2 3))) (2 "λ" ((4) (4))) (3 "O" (())) (4 "O" (())))'
+#+END_SRC
+
+What is highlighted:
+
+- the application edge to the abstraction
+- the application edge to the argument DAG
+- the abstraction edge to its body
+- the abstraction binding edges
+- the body-path edges that lead to the bound variables being replaced
+
+The argument DAG keeps its original colors. If the selected abstraction has no bound variables, the script still highlights the application/abstraction/argument connections that participate in the reduction.
+
 * Batch Evaluation Examples
 
-Run all sample DAGs:
+Run all sample DAGs. This now includes the same ~Pre-Step N -> N+1~ view before each actual reduction:
 
 #+BEGIN_SRC bash
 GUILE_AUTO_COMPILE=0 guile eval-visualize-batch.scm

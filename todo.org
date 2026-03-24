@@ -7,13 +7,16 @@ CLOSED: [2026-03-24 Tue 16:21]
 - So that I can see the DAGs at each step of evaluation in the original list representation, if I want to look at them. Right now, I see only the hard-coded DAG in the source code. But I would like to see how it evolves. I will inspect how new unique nodes are created during copying of sub-DAG for example.
 - I should be able to use this instead of the visualiser, to print into the terminal.
 
-* TODO Improve validator
+* DONE Improve validator
+CLOSED: [2026-03-24 Tue 17:02]
 - The original rules (README.org) were too relaxed. Make sure that application node points to two completley distinct DAGs. For example, right edge from application node cannot point to subgraph that the left edge points to. This is basically scope problem. The two branches application creates can never merge anywhere.
 - Also every variable node can have at max one edge leading to it (only from application, collor 1).
 - Feel free to tell me if the rules are complete and being enforced by the validator.
 - After fixing this in the code, also update README.org accordingly to make the documentation complete.
+- Note: the stricter "one incoming edge total" rule conflicts with the current DAG encoding of ~λx.x~, where the variable is both body root and binding target. The validator now enforces the compatible parts: disjoint application branches, structural DAG validity, at most one binding edge per variable, and no color-1 incoming edge from a non-abstraction.
 
-* TODO Create pre-evaluation step
+* DONE Create pre-evaluation step
+CLOSED: [2026-03-24 Tue 17:02]
 - I want to highlight, the evaluation which is about to happen:
   - Highlight all the edges between the argument DAG and the target bound variables in different color. That should include the binding edges, the variables and the nodes through which those edges connect. But the whole argumetn DAG about to be copied should remain with the original coloring. The rest of the entire DAG also should remain in original coloring.
 - After this is diplayed, user can proceed to complete the evaluation step by pressing a keyboard button.
