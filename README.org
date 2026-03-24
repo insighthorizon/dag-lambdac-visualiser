@@ -1,20 +1,29 @@
-#+TITLE: DAG Visualizer Format
+#+TITLE: DAG Lambda Calculus Visualiser
 #+AUTHOR: Marek
-#+DESCRIPTION: Documentation for the DAG input format for the Guile visualizer.
+#+DESCRIPTION: Input format, commands, and current behaviour of the Guile DAG visualiser and lambda DAG tools.
+#+startup: fold
 
-* DAG Visualizer in Guile
+* Overview
 
-This tool visualizes Directed Acyclic Graphs (DAGs) in the terminal using Braille dots for high granularity.
+This repository contains:
 
-** Input Format
+- a terminal DAG visualiser in ~dag-visualiser/visualizer.scm~
+- a lambda DAG validator in ~lambda-validator.scm~
+- a single-step evaluator in ~lambda-evaluator.scm~
+- wrappers that validate and/or visualise evaluation steps
 
-The DAG is represented as an adjacency list in Scheme S-expression format:
+The input format everywhere is a Scheme s-expression adjacency list.
+
+* DAG Format
+
+Each node is written as:
 
 #+BEGIN_SRC scheme
-((node-id label ((successor-id ...) (successor-id ...) ...)) ...)
+(node-id label ((color-0-targets ...) (color-1-targets ...) ...))
 #+END_SRC
 
-Example:
+A full graph is a list of such entries:
+
 #+BEGIN_SRC scheme
 ((1 "Start" ((2 3) () (4)))
  (2 "A" (()))
@@ -22,319 +31,200 @@ Example:
  (4 "End" (())))
 #+END_SRC
 
-Each node entry consists of:
-1. *node-id*: A unique number or symbol identifying the node.
-2. *label*: A string or symbol displayed on the canvas for this node.
-3. *successors*: A list of lists of successor IDs. Each sub-list corresponds to a different edge color.
+Fields:
 
-** Edge Colors
+1. ~node-id~ is the node identifier.
+2. ~label~ is what gets rendered at the node.
+3. The third field is a list of successor lists, one list per edge color.
 
-The visualizer supports up to 7 distinct colors for edges. The color of an edge is determined by its position in the successors list:
+Notes:
 
-1. First list: Green
-2. Second list: Red
-3. Third list: Blue
-4. Fourth list: Yellow
-5. Fifth list: Cyan
-6. Sixth list: Magenta (Pink/Violet)
-7. Seventh list: (defaults to no color/default terminal color if more are provided)
+- An empty successor structure is written as ~(()).~
+- The visualiser accepts arbitrary labels.
+- The lambda tools expect labels ~"O"~, ~"@"~, and ~"λ"~ only.
 
-In the example ~((1 "S" ((2) (3))))~:
-- The edge 1 -> 2 will be *Green*.
-- The edge 1 -> 3 will be *Red*.
+* Edge Colors
 
-** Usage
+Edge color is determined by the position of the successor list:
 
-#+BEGIN_SRC bash
-guile visualizer.scm '((1 S ((2 3))) (2 A (())) (3 🏁 (())))'
-guile -L . test_examples.scm | less -RS
-./testrun.sh | less -RS
+1. color 0: green
+2. color 1: red
+3. color 2: blue
+4. color 3: yellow
+5. color 4: cyan
+6. color 5: magenta
+7. color 6+: terminal default
+
+Example:
+
+#+BEGIN_SRC scheme
+((1 "S" ((2) (3))))
 #+END_SRC
 
-- Pipe into less for bigger outputs
-*** Options
+- ~1 -> 2~ is green
+- ~1 -> 3~ is red
 
-- ~-w, --width=N~: Set the canvas width in characters (default: auto-detected from terminal).
-- ~-h, --height=N~: Set the canvas height in characters (default: auto-detected from terminal).
-- ~-f, --file=FILE~: Read the adjacency list from a file.
+* Visualiser
 
-** Lambda DAG Validator
+Run the visualiser from the repository root:
 
-Lambda DAGs use these labels:
-- ~"O"~ Variable
-- ~"@"~ Application
-- ~"λ"~ Abstraction
+#+BEGIN_SRC bash
+GUILE_AUTO_COMPILE=0 guile -L dag-visualiser dag-visualiser/visualizer.scm \
+  '((1 "S" ((2))) (2 "E" (())))'
+
+GUILE_AUTO_COMPILE=0 guile -L dag-visualiser dag-visualiser/visualizer.scm \
+  -f path/to/dag.scm
+#+END_SRC
+
+For larger outputs:
+
+#+BEGIN_SRC bash
+GUILE_AUTO_COMPILE=0 guile -L dag-visualiser dag-visualiser/visualizer.scm \
+  -w 300 -f path/to/dag.scm | less -RS
+#+END_SRC
+
+Options:
+
+- ~-w, --width=N~ sets canvas width in characters
+- ~-h, --height=N~ sets canvas height in characters
+- ~-f, --file=FILE~ reads the DAG from a file
+
+Extra examples live in ~dag-visualiser/test_examples.scm~ and ~dag-visualiser/testrun.sh~.
+
+* Lambda DAG Format
+
+The lambda-specific tools use these labels:
+
+- ~"O"~ for variable
+- ~"@"~ for application
+- ~"λ"~ for abstraction
+
+The validator currently enforces:
+
+- variables have no successors
+- applications have exactly two successors, both in color 0
+- abstractions have exactly one color-0 body successor
+- abstractions may have any number of color-1 binding edges
+- every color-1 edge of an abstraction must point to a variable node
+- every bound variable must be reachable from that abstraction's body
+- each variable may be bound by at most one abstraction
+
+Example: identity function ~λx.x~
+
+#+BEGIN_SRC scheme
+((1 "λ" ((2) (2)))
+ (2 "O" (())))
+#+END_SRC
+
+Example: application ~(λx.x) y~
+
+#+BEGIN_SRC scheme
+((1 "@" ((2 3)))
+ (2 "λ" ((4) (4)))
+ (3 "O" (()))
+ (4 "O" (())))
+#+END_SRC
+
+* Validator
 
 Usage:
-#+BEGIN_SRC bash
-guile lambda-validator.scm path/to/dag.scm
-#+END_SRC
-
-** Validation And Evaluation Principles
-
-Validation enforces the structural rules for lambda DAGs (labels, successor colors, and scope checks).
-
-Evaluation performs a single beta-reduction step using a leftmost-outermost strategy:
-
-- Start at the root and go left first.
-- If an application has a left child that is an abstraction, reduce that application.
-- Otherwise, keep searching leftmost-outermost through subterms.
-
-Reduction rule:
-If an application has a left child that is an abstraction, delete both of those nodes and the original right branch, then copy the right branch into the places where the abstraction points to its bound variables (color 1).
-
-The right side is not evaluated before substitution, but it can be searched later if it becomes the leftmost-outermost redex after earlier reductions.
-
-** Main App (Validate + Visualize)
-
-The main entry validates the DAG first, then renders it if valid.
 
 #+BEGIN_SRC bash
-guile main.scm -f path/to/dag.scm
-guile main.scm '((1 "@" ((2 3))) (2 "λ" ((4) (4))) (3 "O" (())) (4 "O" (())))'
+GUILE_AUTO_COMPILE=0 guile lambda-validator.scm path/to/dag.scm
 #+END_SRC
 
-** Lambda DAG Evaluator (Single Step)
+The validator reads exactly one file path. It does not accept inline DAG input on the command line.
 
-Single beta-reduction step:
+* Evaluator
+
+~lambda-evaluator.scm~ performs one beta-reduction step.
+
+Usage:
 
 #+BEGIN_SRC bash
-guile lambda-evaluator.scm path/to/dag.scm
+GUILE_AUTO_COMPILE=0 guile lambda-evaluator.scm path/to/dag.scm
 #+END_SRC
 
-This only reduces when the root is an application whose left child is an abstraction.
+Current reduction strategy:
 
-** Evaluate + Visualize Each Step
+- search for the leftmost-outermost redex across the whole DAG
+- a redex is an application whose left child is an abstraction
+- reduce only the first such redex found
 
-The script below validates once, then visualizes each evaluation step (including step 0):
+Current substitution behaviour:
+
+- the application node and abstraction node are removed
+- the abstraction body is rewired into the former predecessors of the application
+- each bound variable gets replaced by a fresh copy of the argument DAG
+- if the same bound variable is used multiple times in the body, those occurrences share the same copied argument root
+- the original argument subgraph is removed after copying
+
+If no reducible redex exists, the evaluator prints the original DAG unchanged.
+
+* Validate And Visualise
+
+~main.scm~ validates first and renders only if the DAG is valid.
+
+Usage:
 
 #+BEGIN_SRC bash
-guile eval-visualize.scm -f path/to/dag.scm
+GUILE_AUTO_COMPILE=0 guile main.scm -f path/to/dag.scm
+
+GUILE_AUTO_COMPILE=0 guile main.scm \
+  '((1 "@" ((2 3))) (2 "λ" ((4) (4))) (3 "O" (())) (4 "O" (())))'
 #+END_SRC
 
-It stops when no more reductions are possible or when ~--max-steps~ is reached. If no input is provided, it runs a small demo DAG.
+This entry point accepts either ~-f~ or an inline adjacency list.
 
-** Batch Evaluation Examples
+* Evaluate And Visualise Each Step
 
-For multiple sample DAGs in one run, use:
+~eval-visualize.scm~ validates once, then prints step 0 and each later reduced DAG until evaluation stops.
+
+Usage:
 
 #+BEGIN_SRC bash
-guile eval-visualize-batch.scm
+GUILE_AUTO_COMPILE=0 guile eval-visualize.scm -f path/to/dag.scm
+
+GUILE_AUTO_COMPILE=0 guile eval-visualize.scm \
+  '((1 "@" ((2 3))) (2 "λ" ((4) (4))) (3 "O" (())) (4 "O" (())))'
 #+END_SRC
 
-To plug in your own DAGs, edit ~batch-dags.scm~ and add entries to ~batch-dags~.
+Options:
 
-** Tests
+- ~-w, --width=N~
+- ~-h, --height=N~
+- ~-f, --file=FILE~
+- ~-n, --max-steps=N~
+
+If no input is provided, it runs the built-in demo DAG.
+
+* Batch Evaluation Examples
+
+Run all sample DAGs:
+
+#+BEGIN_SRC bash
+GUILE_AUTO_COMPILE=0 guile eval-visualize-batch.scm
+#+END_SRC
+
+To provide your own list, edit ~batch-dags.scm~ and set ~batch-dags~ to a list of:
+
+#+BEGIN_SRC scheme
+(cons "name" dag)
+#+END_SRC
+
+* Tests
 
 #+BEGIN_SRC bash
 GUILE_AUTO_COMPILE=0 guile test-lambda.scm
 GUILE_AUTO_COMPILE=0 guile test-evaluator.scm
 #+END_SRC
 
-The evaluator tests are in ~test-evaluator.scm~ and are designed for tinkering with new DAGs.
+~test-lambda.scm~ covers validator rules. ~test-evaluator.scm~ covers the current reduction behaviour, including a non-root leftmost-outermost redex.
 
-** Features
+* Current Notes
 
-- *Braille Rendering*: Uses Unicode Braille patterns to achieve a resolution of 2x4 dots per character cell.
-- *Auto-Layout*: Automatically arranges nodes in layers based on their depth in the DAG.
-- *Validation*: Checks if the input is a valid DAG (detects cycles).
-* Potential Idea: Moving to ncurses later
-- This could make rendering less buggy and everything
-- Potentially allows for user interaction (placing nodes and edges)
+- The visualiser lays out nodes by depth and renders edges using Unicode Braille.
+- The visualiser warns about duplicate node definitions and keeps the first definition.
+- The visualiser also rejects cyclic input.
+- ~main.scm --help~ currently prints help text but also hits a missing import issue while computing terminal size. The normal ~-f~ and inline-input paths still work.
 
-
-CAn GUile program on linux create full Ncurses application which will allow for mouse iteractions and character animations?
-
-Gemini said
-Yes, GNU Guile is more than capable of this. Since Guile is the official extension language of the GNU project, it has excellent bindings for ncurses via the guile-ncurses library.
-
-You can definitely build a full-featured terminal application that handles mouse events and character-based animations.
-
-1. Can it do Mouse Interactions?
-Yes. Guile-ncurses wraps the standard ncurses mouse API. You can:
-
-Enable mouse events: Use mousemask to tell the terminal to report clicks, double-clicks, or scrolls.
-
-Catch events: In your main event loop, when getch returns a KEY_MOUSE constant, you can use getmouse to extract the coordinates (x,y) and the button state.
-
-2. Can it do Character Animations?
-Absolutely. Animation in Ncurses is essentially a "Game Loop" pattern:
-
-Non-blocking Input: Set (nodelay! window #t) so your program doesn't freeze while waiting for a keypress.
-
-State Update: Update the positions or frames of your characters based on time (dt).
-
-Draw/Erase: Clear the old character position and draw the new one.
-
-Refresh: Call (refresh) or (noutrefresh) to push the changes to the physical terminal.
-
-Because Guile is a fast Scheme implementation (using a JIT compiler in version 3.0+), it handles the logic for sprite movement and frame switching easily without stuttering.
-
-What the Code Looks Like
-Here is a high-level conceptual snippet of how you would initialize a mouse-aware Guile-ncurses app:
-
-Scheme
-(use-modules (ncurses curses))
-
-(let ((stdscr (initscr)))
-  (cbreak!)            ; Don't buffer input until Enter is pressed
-  (noecho!)            ; Don't print typed characters
-  (keypad! stdscr #t)  ; Enable function keys and mouse
-  
-  ;; Enable all mouse buttons
-  (mousemask ALL_MOUSE_EVENTS)
-
-  (let loop ((ch (getch stdscr)))
-    (cond
-     ((eq? ch #\q) (endwin)) ; Quit on 'q'
-     ((eq? ch KEY_MOUSE)
-      (let ((event (getmouse)))
-        ;; 'event' contains x, y, and button state
-        (addstr stdscr (format #f "Mouse Click at ~a, ~a" 
-                               (mouse-event-x event) 
-                               (mouse-event-y event)))
-        (refresh stdscr)
-        (loop (getch stdscr))))
-     (else (loop (getch stdscr))))))
-The Challenges
-The Library: You usually need to install the library separately (e.g., apt-get install guile-ncurses or via GNU Guix).
-
-Terminal Limitations: Mouse support depends on the terminal emulator (like xterm, Alacritty, or Kitty). Most modern Linux terminals support this perfectly, but some older ones might struggle with specific mouse-wheel reporting.
-
-Concurrency: If you want complex animations (many things moving at once), Guile’s fibers or threads allow you to run the animation logic in the background while the main loop waits for user input.
-
-Next Steps
-Would you like me to provide a complete, runnable script for a "bouncing character" animation that responds to mouse clicks?
-
-You said
-Is it nontrivial to turn standard print style application into ncurses application?
-
-
-
-I am also relying on piping int less -RS right now for horizontal scrolling. But I guess ncurses will have its own ways to achieve scrolling over the "game map".
-
-Gemini said
-The short answer is: Yes, it is nontrivial.
-
-Moving from a "print-style" (stream-oriented) app to an Ncurses (frame-oriented) app is a paradigm shift. You aren't just changing commands; you are changing how your program thinks about time, the screen, and the user.
-
-The Architecture Shift
-In a standard print app, you treat the terminal like a roll of paper (stdout). In Ncurses, you treat it like a grid of coordinates (x,y).
-
-Feature	Print-style (Current)	Ncurses (New)
-Output	display, write, format	mvaddstr, refresh
-State	Forget what was printed 5 lines ago.	Must track the "Camera" position.
-Scrolling	Handled by less (external).	Handled by your logic (internal).
-Input	Blocking (wait for Enter).	Event-driven (poll for keys/mouse).
-Handling the "Game Map" and Scrolling
-Since you’re currently piping to less -RS, you’re letting less handle the buffer. In Ncurses, you have two main ways to achieve horizontal and vertical scrolling:
-
-1. The "Pad" Method (Easiest)
-Ncurses has a special window type called a Pad.
-
-You create a Pad that is as large as your entire map (e.g., 500x500 characters).
-
-You draw your entire map onto it once.
-
-You then use prefresh to tell Ncurses: "Show me a 80x24 slice of this map starting at coordinate (10, 50)."
-
-Scrolling is just changing those two numbers (x,y) when the user presses an arrow key or drags the mouse.
-
-2. The "Viewport" Method (Most Efficient)
-If your map is massive (procedurally generated), you don't draw the whole thing.
-
-You keep your map in a 2D array or data structure.
-
-You calculate which part of the array is "visible" based on the player's position.
-
-You only draw that specific "window" to the screen.
-
-Why it might be "Painful"
-Cleanup: If your Guile script crashes in Ncurses mode without calling (endwin), your terminal will be "garbled" (text won't show up, Enter doesn't work). You'll have to type reset blind to fix it.
-
-String Handling: You can't just display a string and have it wrap automatically. If you print past the right edge of a window, Ncurses might throw an error or clip it.
-
-Color Management: You have to initialize "color pairs" (e.g., Pair 1 = Red on Black) before you can use them.
-
-Why it's Worth It
-Once you make the jump, you gain total control. You can have:
-
-A status bar at the bottom that never moves.
-
-A sidebar showing inventory or coordinates.
-
-Character animations that happen in real-time without the screen "flickering" or scrolling away.
-
-Implementation Strategy
-Instead of converting the whole app at once, try this:
-
-Wrap your main logic in a dynamic-wind block in Guile (this ensures endwin is called even if the code crashes).
-
-Start by just drawing your "map" to a Pad.
-
-Implement a loop that listens for KEY_UP, KEY_DOWN, etc., to update the prefresh coordinates.
-
-Would you like a Guile snippet showing how to set up a "Pad" for horizontal/vertical scrolling?
-
-You said
-Is it easier to put braile-character DAGs on screen with ncurses than with stdout?
-
-Gemini said
-In short: Yes, significantly easier.
-
-While stdout is fine for a one-off "dump" of a graph, if you want your Directed Acyclic Graph (DAG) to be interactive, scrollable, or part of a larger UI, stdout becomes a nightmare of terminal escape codes and screen-flicking.
-
-Using Braille patterns (Unicode range U+2800 to U+28FF) for high-resolution DAG plotting is a pro move—it effectively gives you a 2×4 "sub-pixel" grid within every single character cell.
-
-1. Why Ncurses wins for Braille DAGs
-When you use Braille for DAGs, you are essentially treating the terminal as a bitmapped canvas.
-
-Fixed Coordinates: In stdout, if you want to update one edge of the DAG, you usually have to redraw the entire screen. In Ncurses, you use mvaddch(y, x, braille_char) to update only the specific "pixel" that changed.
-
-Clipping & Panning: DAGs can get huge. As we discussed with Pads, Ncurses allows you to draw a massive graph and "slide" a window over it. Doing this with stdout requires complex string slicing and manual math for every line.
-
-Layering: You can draw the "lines" (edges) of your DAG in Braille on one layer and place the "nodes" (text labels) on top. Ncurses makes managing these overlapping elements much cleaner.
-
-2. The Braille "Math" in Guile
-To make this work in Guile, you’ll likely represent your canvas as a 2D array of bits. Every character cell (X,Y) corresponds to an 8-dot Braille cell:
-
-Dot Layout:  
-
-​
-  
-1
-2
-3
-7
-​
-  
-4
-5
-6
-8
-​
-  
-
-​
- 
-In Guile, you would calculate the Unicode offset by checking which dots are "on":
-
-Start with the base hex value #x2800.
-
-Add the bit-value for each dot that is active in that cell.
-
-Use integer->char to get the Braille symbol and send it to addch.
-
-3. The "Stdout" vs. "Ncurses" Comparison
-Feature	Stdout + Braille	Ncurses + Braille
-Scrolling	Relies on less or terminal scrollback.	Native Pads (Horizontal & Vertical).
-Interaction	Impossible to click a node.	Use getmouse to find which node was clicked.
-Performance	High overhead to "clear and redraw."	Extremely fast (only updates changed cells).
-Complexity	Easy to start, hard to scale.	Steep learning curve, but infinitely flexible.
-4. The "Guile" Advantage
-Guile’s multidimensional arrays make this particularly pleasant. You can define a bit-array for your "pixel" map, run your DAG layout algorithm (like a simplified Sugiyama or layered graph draw), and then have a single function that "compiles" those bits into Braille characters for the Ncurses buffer.
-
-Next Step
-Since you're already doing horizontal scrolling with less -RS, the transition to Ncurses Pads is the logical next step.
-
-Would you like a Guile function that maps a 2×4 bit-block to its corresponding Unicode Braille character?
