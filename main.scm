@@ -1,31 +1,19 @@
 (add-to-load-path (getcwd))
 (add-to-load-path (string-append (getcwd) "/dag-visualiser"))
 (define-module (main)
+  #:use-module (cli-utils)
   #:use-module (visualizer)
   #:use-module (lambda-validator)
   #:use-module (ice-9 getopt-long)
   #:export (main))
 
-(define (get-terminal-size)
-  (let* ((port (open-input-pipe "stty size 2>/dev/null"))
-         (size-str (read-line port)))
-    (close-pipe port)
-    (if (and (string? size-str) (not (string-null? size-str)))
-        (let ((parts (string-split size-str #\space)))
-          (cons (string->number (cadr parts))  ;; width
-                (string->number (car parts)))) ;; height
-        (cons 80 40))))
-
 (define (main args)
-  (let* ((term-size (get-terminal-size))
-         (option-spec `((width  (single-char #\w) (value #t))
+  (let* ((option-spec `((width  (single-char #\w) (value #t))
                         (height (single-char #\h) (value #t))
                         (file   (single-char #\f) (value #t))
                         (help   (single-char #\?) (value #f))))
          (options (getopt-long args option-spec))
          (help-wanted (option-ref options 'help #f))
-         (width (string->number (option-ref options 'width (number->string (car term-size)))))
-         (height (string->number (option-ref options 'height (number->string (- (cdr term-size) 2)))))
          (file (option-ref options 'file #f))
          (remaining (option-ref options '() '())))
     (cond
@@ -36,10 +24,10 @@
       (display "  -h, --height=N  Canvas height (chars), default: auto\n")
       (display "  -f, --file=FILE Read adjacency list from file\n"))
      (else
-      (let* ((input (cond
-                     (file (call-with-input-file file read))
-                     ((not (null? remaining)) (read (open-input-string (car remaining))))
-                     (else #f))))
+      (let* ((term-size (get-terminal-size))
+             (width (string->number (option-ref options 'width (number->string (car term-size)))))
+             (height (string->number (option-ref options 'height (number->string (- (cdr term-size) 2)))))
+             (input (read-dag-input file remaining #f)))
         (if (not input)
             (display "No input provided. Use -f or provide adjacency list as argument.\n")
             (if (validate-lambda-dag input)

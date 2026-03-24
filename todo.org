@@ -1,7 +1,4 @@
 
-* TODO Read the whole directory and try to update the documentation in README.org
-- Especially wrong examples of the usage
-
 * TODO Propose bugfixes or changes to improve clarity/architectural elegance
 
 * TODO Add an inspector

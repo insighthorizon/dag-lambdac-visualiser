@@ -1,12 +1,12 @@
 (add-to-load-path (getcwd))
 (define-module (visualizer)
   #:use-module (braille-canvas)
+  #:use-module (cli-utils)
   #:use-module (dag)
   #:use-module (srfi srfi-1)
+  #:use-module (srfi srfi-13)
   #:use-module (ice-9 hash-table)
   #:use-module (ice-9 getopt-long)
-  #:use-module (ice-9 popen)
-  #:use-module (ice-9 rdelim)
   #:export (visualize main))
 
 (define (visualize adjacency-list width height)
@@ -181,26 +181,13 @@
                 (for-each (lambda (w) (display w) (newline)) (reverse warnings))
                 (canvas-render canvas))))))))
 
-(define (get-terminal-size)
-  (let* ((port (open-input-pipe "stty size 2>/dev/null"))
-         (size-str (read-line port)))
-    (close-pipe port)
-    (if (and (string? size-str) (not (string-null? size-str)))
-        (let ((parts (string-split size-str #\space)))
-          (cons (string->number (cadr parts))  ;; width
-                (string->number (car parts)))) ;; height
-        (cons 80 40))))
-
 (define (main args)
-  (let* ((term-size (get-terminal-size))
-         (option-spec `((width  (single-char #\w) (value #t))
+  (let* ((option-spec `((width  (single-char #\w) (value #t))
                         (height (single-char #\h) (value #t))
                         (file   (single-char #\f) (value #t))
                         (help   (single-char #\?) (value #f))))
          (options (getopt-long args option-spec))
          (help-wanted (option-ref options 'help #f))
-         (width (string->number (option-ref options 'width (number->string (car term-size)))))
-         (height (string->number (option-ref options 'height (number->string (- (cdr term-size) 2)))))
          (file (option-ref options 'file #f))
          (remaining (option-ref options '() '())))
 
@@ -212,15 +199,16 @@
       (display "  -h, --height=N  Canvas height (chars), default: auto\n")
       (display "  -f, --file=FILE Read adjacency list from file\n")
       (display "\nTip: For very wide graphs, use '-w 300 | less -RS' to scroll horizontally with colors.\n"))
-     (file
-      (let ((input (call-with-input-file file read)))
-        (visualize input width height)))
-     ((not (null? remaining))
-      (let ((input (read (open-input-string (car remaining)))))
-        (visualize input width height)))
      (else
-      (display "No input provided. Use -f or provide adjacency list as argument.\n")))))
+      (let* ((term-size (get-terminal-size))
+             (width (string->number (option-ref options 'width (number->string (car term-size)))))
+             (height (string->number (option-ref options 'height (number->string (- (cdr term-size) 2)))))
+             (input (read-dag-input file remaining #f)))
+        (if input
+            (visualize input width height)
+            (display "No input provided. Use -f or provide adjacency list as argument.\n")))))))
 
 (let ((args (command-line)))
-  (when (not (null? (cdr args)))
+  (when (and (pair? args)
+             (string-suffix? "visualizer.scm" (car args)))
     (main args)))

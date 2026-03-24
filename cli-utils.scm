@@ -1,0 +1,20 @@
+(define-module (cli-utils)
+  #:use-module (ice-9 popen)
+  #:use-module (ice-9 rdelim)
+  #:export (get-terminal-size read-dag-input))
+
+(define (get-terminal-size)
+  (let* ((port (open-input-pipe "stty size 2>/dev/null"))
+         (size-str (read-line port)))
+    (close-pipe port)
+    (if (and (string? size-str) (not (string-null? size-str)))
+        (let ((parts (string-split size-str #\space)))
+          (cons (string->number (cadr parts))
+                (string->number (car parts))))
+        (cons 80 40))))
+
+(define (read-dag-input file remaining fallback)
+  (cond
+   (file (call-with-input-file file read))
+   ((not (null? remaining)) (read (open-input-string (car remaining))))
+   (else fallback)))

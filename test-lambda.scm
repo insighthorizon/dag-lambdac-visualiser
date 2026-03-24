@@ -48,9 +48,33 @@
         (3 "O" (())))
       #f)
 
-;; 8. Invalid: Out-of-scope binding
+;; 7. Invalid: Out-of-scope binding
 (test "Out-of-scope binding"
-      '((1 "λ" ((2) (3))) ;; 1 binds 3, but body is 2
+      '((1 "λ" ((2) (3)))
         (2 "O" (()))
         (3 "O" (())))
+      #f)
+
+;; 8. Invalid: Missing target
+(test "Missing target"
+      '((1 "@" ((2 3)))
+        (2 "λ" ((4) (4)))
+        (4 "O" (())))
+      #f)
+
+;; 9. Invalid: Cycle
+(test "Cycle"
+      '((1 "@" ((2 3)))
+        (2 "λ" ((1) (4)))
+        (3 "O" (()))
+        (4 "O" (())))
+      #f)
+
+;; 10. Invalid: Application branches overlap
+(test "Application branch overlap"
+      '((1 "@" ((2 4)))
+        (2 "λ" ((3) (3)))
+        (3 "O" (()))
+        (4 "@" ((3 5)))
+        (5 "O" (())))
       #f)

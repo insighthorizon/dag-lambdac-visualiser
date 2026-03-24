@@ -1,0 +1,204 @@
+#+TITLE: Bugfix And Architecture Proposals
+#+AUTHOR: Codex
+#+startup: fold
+
+* Review Tasks
+
+** DONE 1. Core cycle detection is broken
+
+File: ~dag-visualiser/dag.scm~
+
+Problem:
+
+- ~dag?~ calls ~has-cycle?~ on the raw values returned by ~dag-successors~.
+- Those successor values are pairs of the form ~(target-id color)~, not node ids.
+- As a result, the cycle checker walks into pairs instead of into target nodes.
+
+Observed consequence:
+
+- ~(dag? (make-dag '((1 "A" ((2))) (2 "B" ((1))))))~ returns ~#t~.
+- The validator therefore accepts cyclic lambda DAGs.
+- The visualiser can hang later because layout code assumes acyclicity.
+
+Implemented:
+
+- Fix ~dag?~ and ~topological-sort~ to traverse ~(car v-info)~ consistently.
+- Add a small DAG-level test file for cycle detection, separate from lambda tests.
+- Make all higher-level tools reject cyclic input before doing anything else.
+
+** DONE 2. Validator ignores missing target nodes
+
+Files: ~lambda-validator.scm~, ~dag-visualiser/dag.scm~
+
+Problem:
+
+- ~dag-validate~ already exists, but ~validate-lambda-dag~ never calls it.
+- A DAG with an edge to a non-existent node is currently accepted as valid.
+
+Observed consequence:
+
+- A file containing:
+  ~((1 "@" ((2 3))) (2 "λ" ((4) (4))) (4 "O" ()))~
+  is currently reported as valid even though node ~3~ is missing.
+
+Implemented:
+
+- Run a structural validation phase first:
+  1. reject duplicate definitions
+  2. reject missing targets
+  3. reject cycles
+- Keep lambda-specific validation separate from generic DAG validation.
+
+** DONE 3. Validator still misses the application branch separation rule
+
+File: ~lambda-validator.scm~
+
+Problem:
+
+- The current validator checks successor counts and binding reachability.
+- It does not enforce the rule from ~todo.org~ that the two branches of an application must be completely distinct DAGs.
+
+Observed consequence:
+
+- A DAG where the argument branch points into the abstraction body is currently accepted.
+
+Why this matters:
+
+- Evaluation assumes the right branch can be copied and then deleted as its own subgraph.
+- Shared structure between application branches makes scope and ownership ambiguous.
+
+Implemented:
+
+- For each application node, compute the reachable set of the left child and of the right child.
+- Reject the DAG if the two reachable sets intersect.
+- Decide explicitly whether the application node itself is excluded from that comparison. I recommend excluding only the application node and requiring everything below it to be disjoint.
+
+** DONE 4. Variable incoming-edge rules are too weak
+
+File: ~lambda-validator.scm~
+
+Problem:
+
+- The validator currently counts how many abstractions bind a variable.
+- It does not enforce the stronger rule from ~todo.org~ that a variable node should have at most one incoming edge, specifically a color-1 binding edge.
+
+Observed consequence:
+
+- A variable can currently be shared by an abstraction body and by another application branch and still validate.
+
+Implemented note:
+
+- Inspect predecessors of every ~"O"~ node.
+- Enforce the part that is compatible with the current encoding:
+  - at most one binding edge
+  - any color-1 incoming edge must come from an abstraction
+- The stricter "at most one incoming edge total" rule conflicts with the current representation of ~λx.x~, where the same variable is both the body root and the binding target.
+
+** DONE 5. ~main.scm --help~ is broken
+
+File: ~main.scm~
+
+Problem:
+
+- ~get-terminal-size~ uses ~open-input-pipe~, but ~main.scm~ does not import the needed module.
+- Terminal size is computed before the help branch, so ~--help~ still hits that code path.
+
+Observed consequence:
+
+- ~guile main.scm --help~ prints help text but exits with an unbound variable error.
+
+Implemented:
+
+- Import the missing module, or better:
+- parse ~--help~ before terminal-size lookup
+- move terminal-size helpers into one shared utility module
+
+* Clarity and architecture improvements
+
+** DONE 6. Generic DAG rules and lambda rules should be separated
+
+Files: ~dag-visualiser/dag.scm~, ~lambda-validator.scm~
+
+Problem:
+
+- Generic graph validity and lambda-calculus validity are mixed conceptually.
+- That makes it easy to forget basic checks such as missing targets and cycles.
+
+Implemented:
+
+- Create a DAG validation phase that returns structured errors.
+- Run lambda-specific checks only after the graph passes the generic phase.
+- Keep the CLI printer thin and keep the rules pure.
+
+** DONE 7. Script CLI code is duplicated
+
+Files:
+
+- ~main.scm~
+- ~eval-visualize.scm~
+- ~eval-visualize-batch.scm~
+- ~dag-visualiser/visualizer.scm~
+
+Problem:
+
+- Terminal-size logic is duplicated.
+- Option parsing and input loading are duplicated.
+- The current duplication already caused the ~main.scm~ help bug to drift away from the working copies.
+
+Implemented:
+
+- Extract a small shared CLI utility module:
+  - ~get-terminal-size~
+  - ~read-dag-from-file-or-arg~
+- Keep each top-level script focused on one action.
+
+** DONE 8. The evaluator manipulates raw adjacency entries instead of a shared graph API
+
+File: ~lambda-evaluator.scm~
+
+Problem:
+
+- The evaluator builds its own entry map, rewiring helpers, fresh-id handling, and edge replacement logic.
+- Validator and visualiser use the DAG module, but evaluator mostly bypasses it.
+
+Consequence:
+
+- Graph invariants are easy to violate accidentally.
+- It is harder to build future features such as the inspector or pre-evaluation view.
+
+Implemented note:
+
+- Shared graph helpers now live in ~dag.scm~, including reachability and successor-by-color operations.
+- ~lambda-evaluator.scm~ now uses those shared graph queries.
+- A fuller graph-edit API is still possible later, but the evaluator is no longer duplicating all graph queries privately.
+
+** TODO 9. Module loading depends too much on current working directory
+
+Files:
+
+- ~main.scm~
+- ~lambda-validator.scm~
+- ~lambda-evaluator.scm~
+- ~eval-visualize.scm~
+- ~eval-visualize-batch.scm~
+- ~dag-visualiser/visualizer.scm~
+
+Problem:
+
+- Several scripts call ~add-to-load-path (getcwd)~ or assume the repository root as cwd.
+- That makes invocation fragile from outside the repo root and complicates reuse.
+
+Remaining work:
+
+- Prefer a consistent ~guile -L ...~ invocation convention, or
+- resolve paths relative to the script location instead of ~getcwd~
+
+* Suggested order
+
+1. Fix ~dag?~ and add DAG-level tests.
+2. Split generic DAG validation from lambda validation.
+3. Implement the two missing lambda invariants:
+   - application branch disjointness
+   - variable incoming-edge restriction
+4. Extract common CLI helpers.
+5. Refactor evaluator around shared graph-edit utilities before adding inspector and pre-evaluation features.

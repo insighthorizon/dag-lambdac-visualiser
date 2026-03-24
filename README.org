@@ -101,8 +101,12 @@ The lambda-specific tools use these labels:
 
 The validator currently enforces:
 
+- duplicate node definitions are rejected
+- missing target nodes are rejected
+- cycles are rejected
 - variables have no successors
 - applications have exactly two successors, both in color 0
+- the two application branches must point to disjoint sub-DAGs
 - abstractions have exactly one color-0 body successor
 - abstractions may have any number of color-1 binding edges
 - every color-1 edge of an abstraction must point to a variable node
@@ -215,16 +219,16 @@ To provide your own list, edit ~batch-dags.scm~ and set ~batch-dags~ to a list o
 * Tests
 
 #+BEGIN_SRC bash
+GUILE_AUTO_COMPILE=0 guile test-dag.scm
 GUILE_AUTO_COMPILE=0 guile test-lambda.scm
 GUILE_AUTO_COMPILE=0 guile test-evaluator.scm
 #+END_SRC
 
-~test-lambda.scm~ covers validator rules. ~test-evaluator.scm~ covers the current reduction behaviour, including a non-root leftmost-outermost redex.
+~test-dag.scm~ covers generic DAG rules. ~test-lambda.scm~ covers validator rules. ~test-evaluator.scm~ covers the current reduction behaviour, including a non-root leftmost-outermost redex.
 
 * Current Notes
 
 - The visualiser lays out nodes by depth and renders edges using Unicode Braille.
 - The visualiser warns about duplicate node definitions and keeps the first definition.
 - The visualiser also rejects cyclic input.
-- ~main.scm --help~ currently prints help text but also hits a missing import issue while computing terminal size. The normal ~-f~ and inline-input paths still work.
-
+- CLI terminal-size and input-loading helpers are shared in ~cli-utils.scm~.
