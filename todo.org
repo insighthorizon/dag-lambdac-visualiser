@@ -1,10 +1,12 @@
-- Evaluator seems to work in principle now
 
-* TODO step-by step evaluation and visualisation
-- We need to be able to deal even with evaluation which may not terminate - to visualise as many steps as user wants
-- So each subsequent step of evaluation/visualisation should wait for user input
-- I don't know how to make it work with "less -RS", but we need that or an alternative
-- It would be good to be able to step back and forth and display just one DAG at a time and also to vertically and horizontally scroll when it is too big.
+* TODO Read the whole directory and try to update the documentation in README.org
+- Especially wrong examples of the usage
+
+* TODO Propose bugfixes or changes to improve clarity/architectural elegance
+
+* TODO Add an inspector
+- So that I can see the DAGs at each step of evaluation in the original list representation, if I want to look at them. Right now, I see only the hard-coded DAG in the source code. But I would like to see how it evolves. I will inspect how new unique nodes are created during copying of sub-DAG for example.
+- I should be able to use this instead of the visualiser, to print into the terminal.
 
 * TODO Improve validator
 - The original rules (README.org) were too relaxed. Make sure that application node points to two completley distinct DAGs. For example, right edge from application node cannot point to subgraph that the left edge points to. This is basically scope problem. The two branches application creates can never merge anywhere.
